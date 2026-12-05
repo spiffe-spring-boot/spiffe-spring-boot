@@ -35,6 +35,16 @@ jobs:
         with:
           path: ~/.m2/wrapper
           key: maven-wrapper-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
+      - name: Diagnose the Central credentials (temporary)
+        run: |
+          for v in CENTRAL_USERNAME CENTRAL_TOKEN; do
+            val="${!v}"; ws=no; [[ "$val" =~ [[:space:]] ]] && ws=yes
+            echo "$v: length=${#val} whitespace=$ws"
+          done
+          auth=$(printf '%s:%s' "$CENTRAL_USERNAME" "$CENTRAL_TOKEN" | base64 -w0)
+          echo "Portal API (Bearer): $(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $auth" 'https://central.sonatype.com/api/v1/publisher/published?namespace=io.github.bnasslahsen&name=spiffe-spring-boot-starter&version=0.0.1')"
+          echo "Snapshot repo (Basic): $(curl -s -o /dev/null -w '%{http_code}' -u "$CENTRAL_USERNAME:$CENTRAL_TOKEN" 'https://central.sonatype.com/repository/maven-snapshots/io/github/bnasslahsen/')"
+          echo "Snapshot repo (anonymous): $(curl -s -o /dev/null -w '%{http_code}' 'https://central.sonatype.com/repository/maven-snapshots/io/github/bnasslahsen/')"
       - name: Check the version is a snapshot
         id: version
         run: |
@@ -43,5 +53,5 @@ jobs:
           case "$version" in *-SNAPSHOT) echo "Publishing $version";; *) echo "::notice::$version is not a snapshot; nothing to publish";; esac
       # Snapshots need no signature; skipped where the secrets are unavailable, such as forks.
       - name: Deploy the snapshot
-        if: env.CENTRAL_TOKEN != '' && endsWith(steps.version.outputs.version, '-SNAPSHOT')
+        if: false && env.CENTRAL_TOKEN != '' && endsWith(steps.version.outputs.version, '-SNAPSHOT')
         run: ./mvnw $MAVEN_ARGS -Pgpg -DskipTests -Dgpg.skip deploy
